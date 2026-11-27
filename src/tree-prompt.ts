@@ -35,6 +35,7 @@ declare module 'inquirer/lib/utils/events' {
 
 import TreePrompt = require('inquirer-tree-prompt');
 import chalk from 'chalk';
+import path from 'path';
 import cliCursor from 'cli-cursor';
 import { fromEvent } from 'rxjs';
 import { filter, share } from 'rxjs/operators';
@@ -395,6 +396,21 @@ class TwoPhaseTreePrompt extends TreePrompt {
    * moves: `...` takes the last row while items remain below it. Done here rather
    * than with inquirer's Paginator, which can't give up a row to the `...`.
    */
+  /** The focused row shows its session / directory name in bold. */
+  nameFor(node: any): string {
+    const name = super.nameFor(node);
+    if (node !== this.active) return name;
+    const v = node.value;
+    const label: string | undefined = v?.type === 'session'
+      ? v.session?.session_name
+      : v?.type === 'dir'
+        ? path.basename(v.project?.original_project_dir || v.project?.cc_project_dir || '')
+        : undefined;
+    const at = label ? name.indexOf(label) : -1;
+    if (at < 0) return name;
+    return name.slice(0, at) + chalk.bold(label) + name.slice(at + label!.length);
+  }
+
   _treePage(): string {
     // One column short of full width: a full-width line can wrap in some terminals.
     const divider = chalk.dim('─'.repeat(Math.max(0, this.screen.normalizedCliWidth() - 1)));
