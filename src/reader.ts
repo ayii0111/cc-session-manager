@@ -43,6 +43,9 @@ async function readTail(filePath: string, bytes: number): Promise<string> {
  * in real directory names can't be distinguished from separators.
  */
 function slugToPath(slug: string): string {
+  // Windows: `C:\Users\me` is stored as `C--Users-me`.
+  const drive = process.platform === 'win32' ? /^([A-Za-z])--(.*)$/.exec(slug) : null;
+  if (drive) return `${drive[1]}:\\${drive[2].replace(/-/g, '\\')}`;
   return '/' + slug.replace(/^-/, '').replace(/-/g, '/');
 }
 

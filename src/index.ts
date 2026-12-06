@@ -118,7 +118,7 @@ function buildTree(projectsWithSessions: ProjectList, activeSet: Set<string>) {
 
 async function main() {
   // Clear stale cwd file from previous run so ESC-exit doesn't trigger cd
-  try { require('fs').unlinkSync('/tmp/sm-cwd'); } catch {}
+  ops.clearCwd();
 
   inquirer.registerPrompt('two-phase-tree', TwoPhaseTreePrompt);
 

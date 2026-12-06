@@ -1,11 +1,20 @@
 import { spawn } from 'child_process';
 import * as fs from 'fs';
 import * as fsp from 'fs/promises';
+import * as os from 'os';
 import * as path from 'path';
 import * as readline from 'readline';
 import { findRenamedDirs, findSameNameDirs } from './relocate';
 
-const CWD_FILE = '/tmp/sm-cwd';
+const IS_WINDOWS = process.platform === 'win32';
+
+/** Where sm leaves the directory for the shell wrapper to cd into after it exits. */
+const CWD_FILE = process.env.SM_CWD_FILE
+  || (IS_WINDOWS ? path.join(os.tmpdir(), 'sm-cwd') : '/tmp/sm-cwd');
+
+export function clearCwd(): void {
+  try { fs.unlinkSync(CWD_FILE); } catch { /* ignore */ }
+}
 
 function writeCwd(dir: string): void {
   try { fs.writeFileSync(CWD_FILE, dir); } catch { /* ignore */ }
@@ -16,7 +25,8 @@ function isDirectory(dir: string): boolean {
 }
 
 function startClaude(args: string[], cwd?: string, onClose?: () => void): void {
-  const child = spawn('claude', args, { cwd, stdio: 'inherit' });
+  // On Windows claude may be an npm `claude.cmd` shim, which only runs through a shell.
+  const child = spawn('claude', args, { cwd, stdio: 'inherit', shell: IS_WINDOWS });
   child.on('error', (err) => {
     console.error('Failed to start claude:', err.message);
   });

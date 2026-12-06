@@ -4,7 +4,10 @@ import * as os from 'os';
 import * as path from 'path';
 
 /** Directories never worth descending into when looking for a moved project. */
-const SKIP_DIRS = new Set(['node_modules', 'Library', 'Applications', '.git', 'dist', 'build', 'target', 'vendor']);
+const SKIP_DIRS = new Set(['node_modules', 'Library', 'Applications', 'AppData', '.git', 'dist', 'build', 'target', 'vendor']);
+
+/** Session logs on Windows hold `\` paths; compare everything with `/`. */
+const toSlash = (p: string) => (path.sep === '\\' ? p.replace(/\\/g, '/') : p);
 const MAX_DEPTH = 8;
 const MAX_RESULTS = 5;
 const TIME_LIMIT_MS = 5000;
@@ -24,7 +27,7 @@ function searchWithFd(root: string, name: string): string[] | null {
     const r = spawnSync(bin, args, { encoding: 'utf8', timeout: TIME_LIMIT_MS });
     if (r.error && (r.error as NodeJS.ErrnoException).code === 'ENOENT') continue;
     // A timeout still leaves whatever was found so far in stdout.
-    return (r.stdout ?? '').split('\n').filter(Boolean).map((p) => p.replace(/\/$/, ''));
+    return (r.stdout ?? '').split(/\r?\n/).filter(Boolean).map((p) => p.replace(/[\\/]$/, ''));
   }
   return null;
 }
@@ -78,7 +81,7 @@ const FILE_PATH_RE = /"(?:file_path|notebook_path)":"((?:[^"\\]|\\.)*)"/g;
  * wrote, most distinctive first: deeper paths and non-generic names.
  */
 function collectProjectFiles(cc_project_dir: string, missingDir: string): string[] {
-  const prefix = missingDir.replace(/\/$/, '') + '/';
+  const prefix = toSlash(missingDir).replace(/\/$/, '') + '/';
   const counts = new Map<string, number>();
   let files: string[];
   try { files = fs.readdirSync(cc_project_dir).filter((f) => f.endsWith('.jsonl')); } catch { return []; }
@@ -87,7 +90,7 @@ function collectProjectFiles(cc_project_dir: string, missingDir: string): string
     try { text = fs.readFileSync(path.join(cc_project_dir, f), 'utf8'); } catch { continue; }
     for (const m of text.matchAll(FILE_PATH_RE)) {
       let p: string;
-      try { p = JSON.parse(`"${m[1]}"`); } catch { continue; }
+      try { p = toSlash(JSON.parse(`"${m[1]}"`)); } catch { continue; }
       if (!p.startsWith(prefix)) continue;
       const rel = p.slice(prefix.length);
       if (!rel || rel.split('/').some((s) => IGNORED_SEGMENTS.has(s))) continue;
@@ -125,6 +128,9 @@ function resolveSlug(slug: string): string | null {
     }
     return null;
   };
+  // Windows: `C--Users-me` starts from the `C:\` drive root.
+  const drive = path.sep === '\\' ? /^([A-Za-z])--(.*)$/.exec(slug) : null;
+  if (drive) return walk(`${drive[1]}:\\`, drive[2]);
   return slug.startsWith('-') ? walk('/', slug.slice(1)) : null;
 }
 
@@ -150,7 +156,7 @@ function renameCandidates(cc_project_dir: string, missingDir: string, knownProje
   // claude may have been opened in a subdir of the renamed project, so its parents count too.
   for (const dir of knownProjectDirs) {
     let d = dir;
-    for (let i = 0; i < 4 && d.startsWith(home + '/'); i++, d = path.dirname(d)) set.add(d);
+    for (let i = 0; i < 4 && d.startsWith(home + path.sep); i++, d = path.dirname(d)) set.add(d);
   }
   set.delete(missingDir);
   return [...set];
