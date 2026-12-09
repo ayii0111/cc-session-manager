@@ -8,7 +8,7 @@ import * as ops from './operations';
 import { formatRelativeTime, formatFileSize, visibleWidth } from './format';
 import type { ProjectInfo, SessionInfo, TreeNodeValue } from './types';
 
-/** Relative times are measured from launch, so they don't change while sm stays open. */
+/** Relative times are measured from launch, so they don't change while cr stays open. */
 const LAUNCHED_AT = Date.now();
 
 /** Flags names derived from the lossy slug so a wrong one is easy to spot. */

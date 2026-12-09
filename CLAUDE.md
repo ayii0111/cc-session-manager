@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## 專案簡介
 
-`sm` (Claude Code Session manager) 是一個 TUI CLI 工具，用於管理 Claude Code (cc) 的會話 (session)。用戶可以瀏覽、切換、重命名、刪除 cc sessions，並在退出後自動 `cd` 回原專案目錄。
+`cr` (Claude Code Session manager) 是一個 TUI CLI 工具，用於管理 Claude Code (cc) 的會話 (session)。用戶可以瀏覽、切換、重命名、刪除 cc sessions，並在退出後自動 `cd` 回原專案目錄。
 
 ## 指令
 
@@ -28,7 +28,7 @@ sh uninstall.sh   # 一鍵移除（指令、安裝檔、shell 整合區塊；不
 ### 資料來源
 - **Sessions**：`~/.claude/projects/[slug]/*.jsonl` — 每個 `.jsonl` 是一個 cc 會話的對話紀錄
 - **Active sessions**：`~/.claude/sessions/[pid].json` — cc 正在執行時的 PID 檔案
-- **cd 橋接**：`/tmp/sm-cwd` — `sm` 離開後寫入目錄路徑，zsh wrapper 讀取並執行 `cd`
+- **cd 橋接**：`/tmp/cr-cwd` — `cr` 離開後寫入目錄路徑，zsh wrapper 讀取並執行 `cd`
 
 ### 核心模組
 
@@ -60,12 +60,12 @@ tree phase → (Enter) → action phase → (Enter on confirm-required action) �
 ### 部署路徑
 
 ```
-dist/index.js → ~/.local/share/sm/sm.js → symlink: ~/.local/bin/sm
+dist/index.js → ~/.local/share/cr/cr.js → symlink: ~/.local/bin/cr
 ```
 
-shell wrapper（由 `install.sh` 以 `# >>> sm shell integration >>>` 標記的區塊寫入 `~/.zshrc` 或 `~/.bashrc`，`uninstall.sh` 依標記移除）攔截 `sm` 指令，在執行後讀取 `/tmp/sm-cwd` 並執行 `cd`。
+shell wrapper（由 `install.sh` 以 `# >>> cr shell integration >>>` 標記的區塊寫入 `~/.zshrc` 或 `~/.bashrc`，`uninstall.sh` 依標記移除）攔截 `cr` 指令，在執行後讀取 `/tmp/cr-cwd` 並執行 `cd`。
 
-推送 `v*` tag 時，`.github/workflows/release.yml` 會建立 GitHub Release 並附上 `sm.js`，供 `curl | sh` 安裝下載。
+推送 `v*` tag 時，`.github/workflows/release.yml` 會建立 GitHub Release 並附上 `cr.js`，供 `curl | sh` 安裝下載。
 
 ## 已知重要問題
 

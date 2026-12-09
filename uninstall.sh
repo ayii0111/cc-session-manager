@@ -1,13 +1,13 @@
 #!/bin/sh
-# sm 一鍵移除：移除指令、安裝檔與 shell 整合
+# cr 一鍵移除：移除指令、安裝檔與 shell 整合
 # 不會動到 ~/.claude 內的任何 session 資料
 set -eu
 
-SHARE_DIR="$HOME/.local/share/sm"
-DIST_DEST="$SHARE_DIR/sm.js"
-BIN_PATH="$HOME/.local/bin/sm"
-BLOCK_START='# >>> sm shell integration >>>'
-BLOCK_END='# <<< sm shell integration <<<'
+SHARE_DIR="$HOME/.local/share/cr"
+DIST_DEST="$SHARE_DIR/cr.js"
+BIN_PATH="$HOME/.local/bin/cr"
+BLOCK_START='# >>> cr shell integration >>>'
+BLOCK_END='# <<< cr shell integration <<<'
 
 remove_bin() {
   if [ -L "$BIN_PATH" ] && [ "$(readlink "$BIN_PATH")" = "$DIST_DEST" ]; then
@@ -24,7 +24,7 @@ remove_files() {
     rmdir "$SHARE_DIR" 2>/dev/null || echo "! $SHARE_DIR 內還有其他檔案，已保留"
     echo "✓ 已移除安裝檔：$DIST_DEST"
   fi
-  rm -f /tmp/sm-cwd
+  rm -f /tmp/cr-cwd
 }
 
 # Must match install.sh: $ZDOTDIR may be a terminal's temporary integration dir.
@@ -57,7 +57,7 @@ main() {
   remove_files
   remove_shell_block "$(find_zsh_rc)"
   remove_shell_block "$HOME/.bashrc"
-  echo '✅ 已移除 sm；已開啟的終端機需重開，才會清掉載入中的 sm 函式'
+  echo '✅ 已移除 cr；已開啟的終端機需重開，才會清掉載入中的 cr 函式'
 }
 
 main "$@"

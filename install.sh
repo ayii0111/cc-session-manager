@@ -1,17 +1,17 @@
 #!/bin/sh
-# sm 一鍵安裝
+# cr 一鍵安裝
 #   從 repo 內執行（sh install.sh）：以當前原始碼打包後安裝
 #   透過 curl | sh 執行：下載 GitHub Release 的打包檔後安裝
-# 環境變數 SM_DOWNLOAD_URL：指定打包檔網址，並強制走下載模式
+# 環境變數 CR_DOWNLOAD_URL：指定打包檔網址，並強制走下載模式
 set -eu
 
-DEFAULT_URL='https://github.com/ayii0111/cc-session-manager/releases/latest/download/sm.js'
-SHARE_DIR="$HOME/.local/share/sm"
-DIST_DEST="$SHARE_DIR/sm.js"
+DEFAULT_URL='https://github.com/ayii0111/cc-session-manager/releases/latest/download/cr.js'
+SHARE_DIR="$HOME/.local/share/cr"
+DIST_DEST="$SHARE_DIR/cr.js"
 BIN_DIR="$HOME/.local/bin"
-BIN_PATH="$BIN_DIR/sm"
-BLOCK_START='# >>> sm shell integration >>>'
-BLOCK_END='# <<< sm shell integration <<<'
+BIN_PATH="$BIN_DIR/cr"
+BLOCK_START='# >>> cr shell integration >>>'
+BLOCK_END='# <<< cr shell integration <<<'
 
 fail() {
   echo "✗ $1" >&2
@@ -33,7 +33,7 @@ check_bin_path() {
 
 # Prints the repo root when running from a local checkout; prints nothing otherwise.
 find_repo_dir() {
-  [ -z "${SM_DOWNLOAD_URL:-}" ] || return 0
+  [ -z "${CR_DOWNLOAD_URL:-}" ] || return 0
   [ -f "$0" ] || return 0
   repo_dir=$(cd "$(dirname "$0")" && pwd)
   if [ -f "$repo_dir/package.json" ] && [ -f "$repo_dir/src/index.ts" ]; then
@@ -50,7 +50,7 @@ build_from_source() {
 
 download_release() {
   command -v curl >/dev/null 2>&1 || fail '下載需要 curl'
-  curl -fsSL "${SM_DOWNLOAD_URL:-$DEFAULT_URL}" -o "$1" || fail '下載打包檔失敗'
+  curl -fsSL "${CR_DOWNLOAD_URL:-$DEFAULT_URL}" -o "$1" || fail '下載打包檔失敗'
   [ -s "$1" ] || fail '下載到的打包檔是空的'
 }
 
@@ -80,12 +80,12 @@ case ":$PATH:" in
   *":$HOME/.local/bin:"*) ;;
   *) export PATH="$HOME/.local/bin:$PATH" ;;
 esac
-function sm() {
-  command rm -f /tmp/sm-cwd
-  command sm "$@"
-  local target_dir="$(command cat /tmp/sm-cwd 2>/dev/null)"
+function cr() {
+  command rm -f /tmp/cr-cwd
+  command cr "$@"
+  local target_dir="$(command cat /tmp/cr-cwd 2>/dev/null)"
   [ -n "$target_dir" ] && cd "$target_dir"
-  command rm -f /tmp/sm-cwd
+  command rm -f /tmp/cr-cwd
 }
 EOF
     echo "$BLOCK_END"
@@ -95,7 +95,7 @@ EOF
 install_shell_block() {
   shell_rc=$(find_shell_rc)
   if [ -z "$shell_rc" ]; then
-    echo '! 目前的 shell 不是 zsh 或 bash，未設定自動 cd；sm 其他功能不受影響'
+    echo '! 目前的 shell 不是 zsh 或 bash，未設定自動 cd；cr 其他功能不受影響'
     echo "  請確認 $BIN_DIR 已在 PATH 中"
     return 0
   fi
@@ -132,7 +132,7 @@ main() {
   install_shell_block
 
   command -v claude >/dev/null 2>&1 || echo '! 找不到 claude 指令，接續或新開會話需要 Claude Code'
-  echo '✅ 完成！開新終端機後執行 sm 即可使用'
+  echo '✅ 完成！開新終端機後執行 cr 即可使用'
 }
 
 # Everything runs from here, so a truncated `curl | sh` download can't half-execute.

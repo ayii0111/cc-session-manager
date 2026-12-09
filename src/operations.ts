@@ -8,9 +8,9 @@ import { findRenamedDirs, findSameNameDirs } from './relocate';
 
 const IS_WINDOWS = process.platform === 'win32';
 
-/** Where sm leaves the directory for the shell wrapper to cd into after it exits. */
-const CWD_FILE = process.env.SM_CWD_FILE
-  || (IS_WINDOWS ? path.join(os.tmpdir(), 'sm-cwd') : '/tmp/sm-cwd');
+/** Where cr leaves the directory for the shell wrapper to cd into after it exits. */
+const CWD_FILE = process.env.CR_CWD_FILE
+  || (IS_WINDOWS ? path.join(os.tmpdir(), 'cr-cwd') : '/tmp/cr-cwd');
 
 export function clearCwd(): void {
   try { fs.unlinkSync(CWD_FILE); } catch { /* ignore */ }
@@ -49,7 +49,7 @@ export function newSession(original_project_dir: string): void {
   spawnAndHint([], original_project_dir);
 }
 
-/** 不啟動 claude，只讓 shell wrapper 在 sm 結束後 cd 到專案目錄 */
+/** 不啟動 claude，只讓 shell wrapper 在 cr 結束後 cd 到專案目錄 */
 export function changeDirectory(original_project_dir: string): void {
   if (!isDirectory(original_project_dir)) {
     console.error(`無法切換，目錄已不存在：${original_project_dir}`);

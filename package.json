@@ -1,9 +1,9 @@
 {
-  "name": "sm",
+  "name": "cr",
   "version": "1.0.0",
   "description": "Claude Code Session manager",
   "main": "dist/index.js",
-  "bin": { "sm": "./dist/index.js" },
+  "bin": { "cr": "./dist/index.js" },
   "scripts": {
     "build": "tsup",
     "reinstall": "tsup && sh uninstall.sh && sh install.sh",

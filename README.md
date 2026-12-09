@@ -1,11 +1,11 @@
 # cc-session-manager
 
-**一個指令 `sm`，看見你所有專案的 Claude Code 對話，選一個直接接續。**
+**一個指令 `cr`，看見你所有專案的 Claude Code 對話，選一個直接接續。**
 
 `claude -r` 只列得出目前目錄的 session；專案一多，常常忘了「上次那段對話在哪個目錄、叫什麼名字」，`~/.claude` 裡的舊紀錄也越堆越多。
-`sm` 把所有專案的 session 整理成一棵樹：哪些還開著、多大、多久前聊過，一眼看清楚；選定後直接接續對話，**離開時還會自動 `cd` 回那個專案目錄**。
+`cr` 把所有專案的 session 整理成一棵樹：哪些還開著、多大、多久前聊過，一眼看清楚；選定後直接接續對話，**離開時還會自動 `cd` 回那個專案目錄**。
 
-![sm：所有專案的 session 一覽](docs/media/list.png)
+![cr：所有專案的 session 一覽](docs/media/list.png)
 
 ---
 
@@ -35,7 +35,7 @@
 
 - 🖱️ 方向鍵與滑鼠點選都能操作
 - 🔎 專案搬家或改名後，會自動搜尋新位置再接續
-- 📍 離開 `sm` 後，終端機自動停在剛才選的專案目錄
+- 📍 離開 `cr` 後，終端機自動停在剛才選的專案目錄
 
 ---
 
@@ -48,7 +48,7 @@ curl -fsSL https://raw.githubusercontent.com/ayii0111/cc-session-manager/main/in
 ```
 
 安裝程式會：
-1. 把工具裝到 `~/.local/share/sm/`，並在 `~/.local/bin/sm` 建立指令
+1. 把工具裝到 `~/.local/share/cr/`，並在 `~/.local/bin/cr` 建立指令
 2. 在 `~/.zshrc` 或 `~/.bashrc` 加入 shell 整合區塊（讓退出後能自動 `cd`，並確保 `~/.local/bin` 在 `PATH` 中）
 
 完成後重開終端機即可生效。
@@ -66,7 +66,7 @@ curl -fsSL https://raw.githubusercontent.com/ayii0111/cc-session-manager/main/un
 啟動：
 
 ```shell
-sm
+cr
 ```
 
 | 按鍵 | 動作 |
@@ -92,7 +92,7 @@ sm
 
 - **Sessions 來源**：`~/.claude/projects/[slug]/*.jsonl` — 每個 `.jsonl` 是一段 cc 對話紀錄，從中解析名稱、原始專案路徑 (`cwd`)、時間戳
 - **活躍偵測**：掃描 `~/.claude/sessions/[pid].json`，並用 `process.kill(pid, 0)` 驗證進程仍存活（避免 cc 崩潰後的殘留 PID 誤判）
-- **自動 cd**：`sm` 離開前把目標目錄寫入 `/tmp/sm-cwd`，shell 設定檔裡的 wrapper 函式讀取後執行 `cd`。
+- **自動 cd**：`cr` 離開前把目標目錄寫入 `/tmp/cr-cwd`，shell 設定檔裡的 wrapper 函式讀取後執行 `cd`。
   （`cd` 無法由子進程改變父 shell 的目錄，因此必須靠 shell 函式橋接）
 
 ## 開發
