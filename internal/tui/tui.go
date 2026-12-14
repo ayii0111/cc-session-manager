@@ -200,6 +200,10 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			// The list starts on the row below the title; `...` and the divider are ignored.
 			if i := top + msg.Y - 1; msg.Y >= 1 && i < end {
 				m.cur = rows[i]
+				// Clicking a directory also opens or closes it.
+				if m.cur.sess == nil {
+					m.cur.dir.Open = !m.cur.dir.Open
+				}
 			}
 		}
 	case tea.MouseWheelMsg:
