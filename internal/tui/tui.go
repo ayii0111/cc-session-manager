@@ -105,7 +105,7 @@ type Model struct {
 	input     []rune
 	inputDef  string
 
-	logs          []string
+	logs []string
 	// Scroll state of the tree as last drawn: its first row, the end of the rows
 	// shown, and whether the next draw should center the focused row.
 	top, shownEnd int
