@@ -106,12 +106,16 @@ type Model struct {
 	inputDef  string
 
 	logs          []string
+	// Scroll state of the tree as last drawn: its first row, the end of the rows
+	// shown, and whether the next draw should center the focused row.
+	top, shownEnd int
+	center        bool
 	width, height int
 	result        *Result
 }
 
 func New(dirs []*Dir, activeSet active.Set) *Model {
-	m := &Model{dirs: dirs, activeSet: activeSet, launched: time.Now()}
+	m := &Model{dirs: dirs, activeSet: activeSet, launched: time.Now(), center: true}
 	if len(dirs) > 0 {
 		m.cur = row{dir: dirs[0]}
 	}
@@ -171,15 +175,36 @@ func (m *Model) pageSize() int {
 // page returns the window of rows on screen. A list longer than the page always
 // fills it exactly, so the divider never moves: `...` takes the last row while
 // items remain below it.
+//
+// Keys and the wheel center the focused row; otherwise (a click, a refresh) the
+// list stays where it was on screen and only scrolls if the focus fell off it.
 func (m *Model) page(rows []row) (top, end int, more bool) {
 	size := m.pageSize()
-	top = max(0, min(m.curIndex(rows)-size/2, len(rows)-size))
-	more = top+size < len(rows)
-	end = top + size
-	if more {
-		end--
+	n := len(rows)
+	cur := m.curIndex(rows)
+	window := func(t int) (int, bool) {
+		more := t+size < n
+		end := t + size
+		if more {
+			end--
+		}
+		return min(end, n), more
 	}
-	return top, min(end, len(rows)), more
+	top = m.top
+	if m.center {
+		top = cur - size/2
+	}
+	top = max(0, min(top, n-size))
+	end, more = window(top)
+	if cur >= 0 && cur < top {
+		top = cur
+		end, more = window(top)
+	}
+	for cur >= end && top < n-1 {
+		top++
+		end, more = window(top)
+	}
+	return top, end, more
 }
 
 // ---------- update ----------
@@ -196,9 +221,9 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.MouseClickMsg:
 		if m.phase == phaseTree && msg.Button == tea.MouseLeft {
 			rows := m.rows()
-			top, end, _ := m.page(rows)
-			// The list starts on the row below the title; `...` and the divider are ignored.
-			if i := top + msg.Y - 1; msg.Y >= 1 && i < end {
+			// Map the click onto the rows as last drawn. The list starts on the row
+			// below the title; `...` and the divider are ignored.
+			if i := m.top + msg.Y - 1; msg.Y >= 1 && i < m.shownEnd && i < len(rows) {
 				m.cur = rows[i]
 				// Clicking a directory also opens or closes it.
 				if m.cur.sess == nil {
@@ -208,6 +233,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 	case tea.MouseWheelMsg:
 		if m.phase == phaseTree {
+			m.center = true
 			switch msg.Button {
 			case tea.MouseWheelUp:
 				m.move(-1)
@@ -220,6 +246,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.input = append(m.input, []rune(sanitizeInput(msg.Content))...)
 		}
 	case tea.KeyPressMsg:
+		m.center = true
 		if msg.String() == "ctrl+c" {
 			return m, tea.Quit
 		}
@@ -605,6 +632,7 @@ func (m *Model) treePage() string {
 	}
 
 	top, end, more := m.page(rows)
+	m.top, m.shownEnd, m.center = top, end, false
 	lineW := m.width - 1 // one column short of full width: a full-width line can wrap
 	var lines []string
 	for _, r := range rows[top:end] {
