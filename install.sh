@@ -1,13 +1,14 @@
 #!/bin/sh
-# cr 一鍵安裝
-#   從 repo 內執行（sh install.sh）：以當前原始碼打包後安裝
-#   透過 curl | sh 執行：下載 GitHub Release 的打包檔後安裝
-# 環境變數 CR_DOWNLOAD_URL：指定打包檔網址，並強制走下載模式
+# cr 一鍵安裝（macOS / Linux；Windows 請用 install.ps1）
+#   從 repo 內執行（sh install.sh）：以當前原始碼編譯後安裝（需要 Go）
+#   透過 curl | sh 執行：下載 GitHub Release 中對應平台的執行檔後安裝
+# 環境變數 CR_DOWNLOAD_URL：指定執行檔網址，並強制走下載模式
 set -eu
 
-DEFAULT_URL='https://github.com/ayii0111/cc-session-manager/releases/latest/download/cr.js'
+RELEASE_URL='https://github.com/ayii0111/cc-session-manager/releases/latest/download'
 SHARE_DIR="$HOME/.local/share/cr"
-DIST_DEST="$SHARE_DIR/cr.js"
+DIST_DEST="$SHARE_DIR/cr"
+LEGACY_DEST="$SHARE_DIR/cr.js" # Node 版的安裝檔
 BIN_DIR="$HOME/.local/bin"
 BIN_PATH="$BIN_DIR/cr"
 BLOCK_START='# >>> cr shell integration >>>'
@@ -18,16 +19,12 @@ fail() {
   exit 1
 }
 
-check_node() {
-  command -v node >/dev/null 2>&1 || fail '找不到 node，請先安裝 Node.js 18 以上版本'
-  node -e 'process.exit(parseInt(process.versions.node) >= 18 ? 0 : 1)' \
-    || fail "Node.js 版本過舊（$(node -v)），需要 18 以上"
-}
-
 check_bin_path() {
   if [ -e "$BIN_PATH" ] || [ -L "$BIN_PATH" ]; then
-    [ "$(readlink "$BIN_PATH" 2>/dev/null || true)" = "$DIST_DEST" ] \
-      || fail "$BIN_PATH 已存在且不屬於本工具，為避免覆蓋已中止"
+    case "$(readlink "$BIN_PATH" 2>/dev/null || true)" in
+      "$DIST_DEST" | "$LEGACY_DEST") ;;
+      *) fail "$BIN_PATH 已存在且不屬於本工具，為避免覆蓋已中止" ;;
+    esac
   fi
 }
 
@@ -36,22 +33,37 @@ find_repo_dir() {
   [ -z "${CR_DOWNLOAD_URL:-}" ] || return 0
   [ -f "$0" ] || return 0
   repo_dir=$(cd "$(dirname "$0")" && pwd)
-  if [ -f "$repo_dir/package.json" ] && [ -f "$repo_dir/src/index.ts" ]; then
+  if [ -f "$repo_dir/go.mod" ] && [ -f "$repo_dir/main.go" ]; then
     echo "$repo_dir"
   fi
 }
 
 build_from_source() {
-  command -v pnpm >/dev/null 2>&1 || fail '從原始碼安裝需要 pnpm'
-  [ -d "$1/node_modules" ] || pnpm --dir "$1" install --frozen-lockfile
-  pnpm --dir "$1" run build
-  cp "$1/dist/index.js" "$2"
+  command -v go >/dev/null 2>&1 || fail '從原始碼安裝需要 Go（https://go.dev/dl/）'
+  version=$(git -C "$1" describe --tags --match 'v*' --always --dirty 2>/dev/null || echo dev)
+  (cd "$1" && go build -trimpath -ldflags "-s -w -X main.version=$version" -o "$2" .) \
+    || fail '編譯失敗'
+}
+
+release_asset() {
+  case "$(uname -s)" in
+    Darwin) os=darwin ;;
+    Linux) os=linux ;;
+    *) fail "不支援的系統：$(uname -s)；Windows 請改用 install.ps1" ;;
+  esac
+  case "$(uname -m)" in
+    arm64 | aarch64) arch=arm64 ;;
+    x86_64 | amd64) arch=amd64 ;;
+    *) fail "不支援的 CPU 架構：$(uname -m)" ;;
+  esac
+  echo "cr-$os-$arch"
 }
 
 download_release() {
   command -v curl >/dev/null 2>&1 || fail '下載需要 curl'
-  curl -fsSL "${CR_DOWNLOAD_URL:-$DEFAULT_URL}" -o "$1" || fail '下載打包檔失敗'
-  [ -s "$1" ] || fail '下載到的打包檔是空的'
+  url="${CR_DOWNLOAD_URL:-$RELEASE_URL/$(release_asset)}"
+  curl -fsSL "$url" -o "$1" || fail "下載執行檔失敗：$url"
+  [ -s "$1" ] || fail '下載到的執行檔是空的'
 }
 
 # $ZDOTDIR may be a terminal's temporary integration dir (e.g. Terax), so ask a
@@ -108,7 +120,6 @@ install_shell_block() {
 }
 
 main() {
-  check_node
   check_bin_path
   repo_dir=$(find_repo_dir)
 
@@ -117,15 +128,16 @@ main() {
   trap 'rm -f "$tmp_file"' EXIT
 
   if [ -n "$repo_dir" ]; then
-    echo '→ 從原始碼打包'
+    echo '→ 從原始碼編譯'
     build_from_source "$repo_dir" "$tmp_file"
   else
-    echo '→ 下載打包檔'
+    echo '→ 下載執行檔'
     download_release "$tmp_file"
   fi
 
   chmod 755 "$tmp_file"
   mv "$tmp_file" "$DIST_DEST"
+  rm -f "$LEGACY_DEST"
   ln -sf "$DIST_DEST" "$BIN_PATH"
   echo "✓ 已安裝指令：$BIN_PATH"
 

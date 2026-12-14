@@ -4,13 +4,15 @@
 set -eu
 
 SHARE_DIR="$HOME/.local/share/cr"
-DIST_DEST="$SHARE_DIR/cr.js"
+DIST_DEST="$SHARE_DIR/cr"
+LEGACY_DEST="$SHARE_DIR/cr.js" # Node 版的安裝檔
 BIN_PATH="$HOME/.local/bin/cr"
 BLOCK_START='# >>> cr shell integration >>>'
 BLOCK_END='# <<< cr shell integration <<<'
 
 remove_bin() {
-  if [ -L "$BIN_PATH" ] && [ "$(readlink "$BIN_PATH")" = "$DIST_DEST" ]; then
+  link=$(readlink "$BIN_PATH" 2>/dev/null || true)
+  if [ -L "$BIN_PATH" ] && { [ "$link" = "$DIST_DEST" ] || [ "$link" = "$LEGACY_DEST" ]; }; then
     rm -f "$BIN_PATH"
     echo "✓ 已移除指令：$BIN_PATH"
   elif [ -e "$BIN_PATH" ] || [ -L "$BIN_PATH" ]; then
@@ -20,7 +22,7 @@ remove_bin() {
 
 remove_files() {
   if [ -d "$SHARE_DIR" ]; then
-    rm -f "$DIST_DEST"
+    rm -f "$DIST_DEST" "$LEGACY_DEST"
     rmdir "$SHARE_DIR" 2>/dev/null || echo "! $SHARE_DIR 內還有其他檔案，已保留"
     echo "✓ 已移除安裝檔：$DIST_DEST"
   fi

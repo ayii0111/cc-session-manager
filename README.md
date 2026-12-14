@@ -41,22 +41,38 @@
 
 ## 安裝
 
-需要 Node.js 18 以上。
+單一執行檔，不需要另外安裝 Node.js 等執行環境。
+
+**macOS / Linux**
 
 ```shell
 curl -fsSL https://raw.githubusercontent.com/ayii0111/cc-session-manager/main/install.sh | sh
 ```
 
-安裝程式會：
-1. 把工具裝到 `~/.local/share/cr/`，並在 `~/.local/bin/cr` 建立指令
+1. 把執行檔裝到 `~/.local/share/cr/`，並在 `~/.local/bin/cr` 建立指令
 2. 在 `~/.zshrc` 或 `~/.bashrc` 加入 shell 整合區塊（讓退出後能自動 `cd`，並確保 `~/.local/bin` 在 `PATH` 中）
+
+**Windows（PowerShell）**
+
+```powershell
+irm https://raw.githubusercontent.com/ayii0111/cc-session-manager/main/install.ps1 | iex
+```
+
+1. 把執行檔裝到 `%LOCALAPPDATA%\cr\cr.exe`，並加入使用者 `PATH`
+2. 在 PowerShell profile 加入 shell 整合區塊（讓退出後能自動 `cd`）。若執行原則為 `Restricted`，需先執行 `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`
 
 完成後重開終端機即可生效。
 
 ## 移除
 
 ```shell
+# macOS / Linux
 curl -fsSL https://raw.githubusercontent.com/ayii0111/cc-session-manager/main/uninstall.sh | sh
+```
+
+```powershell
+# Windows
+irm https://raw.githubusercontent.com/ayii0111/cc-session-manager/main/uninstall.ps1 | iex
 ```
 
 會移除指令、安裝檔與 shell 整合區塊，不會動到 `~/.claude` 內的 session 資料。
@@ -71,8 +87,9 @@ cr
 
 | 按鍵 | 動作 |
 |------|------|
-| `↑ / ↓` | 移動聚焦（也可用滑鼠點選） |
-| `→ / ←` | 展開目錄 / 在操作列切換選項 |
+| `↑ / ↓` | 移動聚焦（也可用滑鼠點選、滾輪） |
+| `→ / ←` | 展開 / 收合目錄；在操作列切換選項 |
+| `Space / Tab` | 展開 / 收合目錄 |
 | `Enter` | 進入操作 / 確認 |
 | `Esc` | 上一步 / 退出 |
 
@@ -91,20 +108,23 @@ cr
 ## 運作原理
 
 - **Sessions 來源**：`~/.claude/projects/[slug]/*.jsonl` — 每個 `.jsonl` 是一段 cc 對話紀錄，從中解析名稱、原始專案路徑 (`cwd`)、時間戳
-- **活躍偵測**：掃描 `~/.claude/sessions/[pid].json`，並用 `process.kill(pid, 0)` 驗證進程仍存活（避免 cc 崩潰後的殘留 PID 誤判）
-- **自動 cd**：`cr` 離開前把目標目錄寫入 `/tmp/cr-cwd`，shell 設定檔裡的 wrapper 函式讀取後執行 `cd`。
+- **活躍偵測**：每秒掃描 `~/.claude/sessions/[pid].json`，並驗證進程仍存活（避免 cc 崩潰後的殘留 PID 誤判）
+- **自動 cd**：`cr` 離開前把目標目錄寫入暫存檔（`/tmp/cr-cwd`；Windows 為 `%TEMP%\cr-cwd`），shell 設定檔裡的 wrapper 函式讀取後執行 `cd`。
   （`cd` 無法由子進程改變父 shell 的目錄，因此必須靠 shell 函式橋接）
 
 ## 開發
 
+以 Go + [bubbletea v2](https://github.com/charmbracelet/bubbletea) 撰寫。
+
 ```shell
-pnpm dev          # 用 tsx 直接執行，免 build
-pnpm build        # 用 tsup 打包到 dist/index.js
-pnpm run reinstall  # 以當前原始碼重新安裝（先移除再安裝）
-pnpm start        # 執行 dist/index.js
+go run .                          # 直接執行
+go build -o cr .                  # 編譯
+sh uninstall.sh && sh install.sh  # 以當前原始碼重新安裝（Windows：.\uninstall.ps1; .\install.ps1）
 ```
 
-推送 `v*` tag 會由 GitHub Actions 建立 Release 並附上打包檔，`curl` 安裝下載的就是最新 Release。
+推送 `v*` tag 會由 GitHub Actions 交叉編譯各平台執行檔並建立 Release，安裝腳本下載的就是最新 Release。
+
+舊的 Node/TypeScript 版本保留在 `legacy/ts` 分支（tag `ts-final`）。
 
 原始碼結構與架構說明見 [`CLAUDE.md`](./CLAUDE.md)，開發者安裝流程見 [`INSTALL.md`](./INSTALL.md)。
 

@@ -2,7 +2,15 @@
 
 邊界情境與待修清單，收官後留存，日後有機會再處理。
 
+> 以下「已修復」條目寫於 Node/TypeScript 版（`legacy/ts` 分支），提到的 `src/*.ts` 檔案已改寫為 Go，修法都已一併移植。
+
 ## ✅ 已修復
+
+### 終端機太窄時欄位換行破版
+**已修（Go 版）**：每列以 ANSI-aware 的 `ansi.Truncate` 截到終端機寬度減一，超出部分以 `…` 表示。
+
+### `fs.watch` 在高負載下可能漏事件
+**已修（Go 版）**：改為每秒輪詢 `~/.claude/sessions/`，不再依賴檔案監看事件。
 
 ### PID 殘留 → session 永遠無法刪除
 Claude 崩潰（kill -9、強制關機）後 `~/.claude/sessions/[pid].json` 不清除，`isSessionActive()` 永遠回傳 true，`●` 永遠亮，刪除永遠被擋。
@@ -40,8 +48,5 @@ clone tree 為空，用戶不知道需要按 Esc 退出。
 
 ## 待處理
 
-### 終端機太窄時欄位換行破版
-無 `process.stdout.columns` 截斷保護。需 ANSI-aware 截斷（剝色或保色截斷），改動風險較高，暫緩。
-
-### `fs.watch` 在高負載下可能漏事件
-已有 3 秒 fallback 定時器補救，影響可接受。
+### Windows 版尚未在實機驗證
+已能交叉編譯，`install.ps1` / `uninstall.ps1` 也尚未在 Windows 上實際執行過。
