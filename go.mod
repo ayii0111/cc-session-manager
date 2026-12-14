@@ -1,4 +1,4 @@
-module github.com/ayii0111/cc-session-manager
+module github.com/ayii0111/claude-resume
 
 go 1.26.2
 

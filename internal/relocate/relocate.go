@@ -16,7 +16,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/ayii0111/cc-session-manager/internal/session"
+	"github.com/ayii0111/claude-resume/internal/session"
 )
 
 // Directories never worth descending into when looking for a moved project.

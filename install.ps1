@@ -4,7 +4,7 @@
 # 環境變數 CR_DOWNLOAD_URL：指定執行檔網址，並強制走下載模式
 $ErrorActionPreference = 'Stop'
 
-$ReleaseUrl = 'https://github.com/ayii0111/cc-session-manager/releases/latest/download'
+$ReleaseUrl = 'https://github.com/ayii0111/claude-resume/releases/latest/download'
 $InstallDir = Join-Path $env:LOCALAPPDATA 'cr'
 $ExePath = Join-Path $InstallDir 'cr.exe'
 $BlockStart = '# >>> cr shell integration >>>'
