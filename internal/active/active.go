@@ -7,7 +7,18 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+
+	"github.com/ayii0111/claude-resume/internal/session"
 )
+
+// Set is what is running right now.
+type Set struct {
+	// Sessions holds the IDs of running sessions.
+	Sessions map[string]bool
+	// Slugs holds the project-dir slugs of the folders running sessions work in,
+	// which also covers a session that hasn't written a transcript yet.
+	Slugs map[string]bool
+}
 
 // sessionsDir holds one [pid].json per running claude process.
 func sessionsDir() string {
@@ -15,10 +26,10 @@ func sessionsDir() string {
 	return filepath.Join(home, ".claude", "sessions")
 }
 
-// Scan returns the IDs of sessions whose claude process is still alive. PID files
-// stay behind after a crash, so each PID is checked.
-func Scan() map[string]bool {
-	set := map[string]bool{}
+// Scan reads the running sessions. PID files stay behind after a crash, so each
+// PID is checked.
+func Scan() Set {
+	set := Set{Sessions: map[string]bool{}, Slugs: map[string]bool{}}
 	dir := sessionsDir()
 	entries, err := os.ReadDir(dir)
 	if err != nil {
@@ -35,6 +46,7 @@ func Scan() map[string]bool {
 		var data struct {
 			PID       *float64 `json:"pid"`
 			SessionID string   `json:"sessionId"`
+			Cwd       string   `json:"cwd"`
 		}
 		if json.Unmarshal(raw, &data) != nil || data.SessionID == "" {
 			continue
@@ -47,19 +59,26 @@ func Scan() map[string]bool {
 			pid, _ = strconv.Atoi(strings.TrimSuffix(e.Name(), ".json"))
 		}
 		if pid > 0 && pidAlive(pid) {
-			set[data.SessionID] = true
+			set.Sessions[data.SessionID] = true
+			if data.Cwd != "" {
+				set.Slugs[session.EncodeSlug(data.Cwd)] = true
+			}
 		}
 	}
 	return set
 }
 
-// Equal reports whether two active sets hold the same IDs.
-func Equal(a, b map[string]bool) bool {
+// Equal reports whether two scans found the same things running.
+func Equal(a, b Set) bool {
+	return sameKeys(a.Sessions, b.Sessions) && sameKeys(a.Slugs, b.Slugs)
+}
+
+func sameKeys(a, b map[string]bool) bool {
 	if len(a) != len(b) {
 		return false
 	}
-	for id := range a {
-		if !b[id] {
+	for k := range a {
+		if !b[k] {
 			return false
 		}
 	}

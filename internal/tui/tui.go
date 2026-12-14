@@ -22,21 +22,24 @@ const (
 	actChangeDir     = "切換目錄"
 	actDeleteAll     = "刪除所有 sessions"
 	actDeleteMemory  = "僅刪除 memory"
-	actDeleteProject = "刪除 claude 專案 (含 memory、註銷 ~/.claude.json)"
+	actDeleteProject = "完整清除 claude 專案的所有軌跡 (claude purge)"
 	actResume        = "回到會話"
 	actRename        = "重命名"
 	actDelete        = "刪除"
 
-	confirmYes   = "確定刪除"
-	cancelLabel  = "取消"
-	activeLocked = "此 session 激活中，無法刪除"
+	confirmYes      = "確定刪除"
+	cancelLabel     = "取消"
+	activeLocked    = "此 session 激活中，無法刪除"
+	dirActiveLocked = "此專案有 session 激活中，無法刪除"
+
+	purgeNote = "purge 範圍包含：對話紀錄與 memory、~/.claude.json 專案條目、各 session 的檔案修改歷史 (file-history)、在此專案輸入過的指令紀錄 (history.jsonl)"
 
 	title       = "Claude Code Session: "
 	maxLogs     = 5
 	pollEvery   = time.Second
 	defaultPage = 15
-	// Rows outside the list: title, divider, blank + action bar, blank + logs.
-	reservedRows = 1 + 1 + 2 + 1 + maxLogs
+	// Rows outside the list: title, divider, blank + action bar + note, blank + logs.
+	reservedRows = 1 + 1 + 3 + 1 + maxLogs
 )
 
 var (
@@ -87,12 +90,12 @@ type row struct {
 	sess *session.SessionInfo
 }
 
-type activeMsg map[string]bool
+type activeMsg active.Set
 
 type Model struct {
 	dirs      []*Dir
 	cur       row
-	activeSet map[string]bool
+	activeSet active.Set
 	launched  time.Time
 
 	phase     phase
@@ -107,7 +110,7 @@ type Model struct {
 	result        *Result
 }
 
-func New(dirs []*Dir, activeSet map[string]bool) *Model {
+func New(dirs []*Dir, activeSet active.Set) *Model {
 	m := &Model{dirs: dirs, activeSet: activeSet, launched: time.Now()}
 	if len(dirs) > 0 {
 		m.cur = row{dir: dirs[0]}
@@ -186,8 +189,8 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height
 	case activeMsg:
-		if !active.Equal(m.activeSet, msg) {
-			m.activeSet = msg
+		if next := active.Set(msg); !active.Equal(m.activeSet, next) {
+			m.activeSet = next
 		}
 		return m, pollActive()
 	case tea.MouseClickMsg:
@@ -291,9 +294,14 @@ func (m *Model) updateAction(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		}
 		action := m.actions[m.actionIdx]
 		switch {
-		case needsConfirm[action] && m.cur.sess != nil && m.activeSet[m.cur.sess.ID]:
+		case needsConfirm[action] && m.cur.sess != nil && m.activeSet.Sessions[m.cur.sess.ID]:
 			m.pending = action
 			m.actions = []string{activeLocked}
+			m.actionIdx = 0
+			m.phase = phaseConfirm
+		case needsConfirm[action] && m.cur.sess == nil && m.dirActive(m.cur.dir):
+			m.pending = action
+			m.actions = []string{dirActiveLocked}
 			m.actionIdx = 0
 			m.phase = phaseConfirm
 		case action == actRename:
@@ -450,22 +458,33 @@ func (m *Model) perform(action string) {
 			m.addLog(`"%s" 沒有 memory 可刪除`, name)
 		}
 	case actDeleteProject:
-		if err := ops.DeleteDirectory(d.Project.CCProjectDir); err != nil {
+		err := ops.PurgeProject(d.Project.CCProjectDir, d.Project.OriginalProjectDir)
+		if ops.ProjectGone(d.Project.CCProjectDir) {
+			m.removeDir(d)
+		}
+		if err != nil {
 			fail(err)
 			return
 		}
-		m.removeDir(d)
-		// The project's settings in ~/.claude.json outlive its transcripts otherwise.
-		n, err := ops.RemoveClaudeJSONProjects(d.Project.CCProjectDir)
-		switch {
-		case err != nil:
-			m.addLog(`"%s" 的 claude 專案已刪除，但 ~/.claude.json 條目註銷失敗：%v`, name, err)
-		case n > 0:
-			m.addLog(`"%s" 的 claude 專案已刪除，並註銷 %d 筆 ~/.claude.json 條目`, name, n)
-		default:
-			m.addLog(`"%s" 的 claude 專案已刪除（~/.claude.json 沒有它的條目）`, name)
+		m.addLog(`"%s" 的所有軌跡已完整清除 (claude purge)`, name)
+	}
+}
+
+// dirActive reports whether any claude is running in this project: one of its
+// sessions, or a new one in its folder that has no transcript yet.
+func (m *Model) dirActive(d *Dir) bool {
+	if d == nil {
+		return false
+	}
+	if m.activeSet.Slugs[filepath.Base(d.Project.CCProjectDir)] {
+		return true
+	}
+	for _, s := range d.Sessions {
+		if m.activeSet.Sessions[s.ID] {
+			return true
 		}
 	}
+	return false
 }
 
 // ---------- view ----------
@@ -518,10 +537,7 @@ func (m *Model) dirRow(d *Dir, prefixW int, focused bool) string {
 	if focused {
 		nameStyle = sBold
 	}
-	hasActive := false
-	for _, s := range d.Sessions {
-		hasActive = hasActive || m.activeSet[s.ID]
-	}
+	hasActive := m.dirActive(d)
 	latest := ""
 	if len(d.Sessions) > 0 {
 		latest = d.Sessions[0].LastTime
@@ -561,7 +577,7 @@ func (m *Model) sessionRow(s *session.SessionInfo, nameW, sizeW int, focused boo
 		plain("  "),
 		{text: session.RelativeTime(s.LastTime, m.launched), style: sDim, plain: true},
 	}
-	if m.activeSet[s.ID] {
+	if m.activeSet.Sessions[s.ID] {
 		segs = append(segs, plain("  "), seg{text: "●", style: lipgloss.NewStyle().Foreground(green)})
 	}
 	return renderRow(segs, focused)
@@ -634,6 +650,18 @@ func (m *Model) render() string {
 			bar = ansi.Wrap(bar, m.width-1, " ")
 		}
 		b.WriteString("\n\n" + bar)
+		// What purge removes, under the bar while it is picked or being confirmed.
+		locked := m.actions[0] == dirActiveLocked
+		if !locked && ((m.phase == phaseAction && m.actions[m.actionIdx] == actDeleteProject) ||
+			(m.phase == phaseConfirm && m.pending == actDeleteProject)) {
+			note := purgeNote
+			if m.width > 4 {
+				note = ansi.Wrap(note, m.width-3, " ")
+			}
+			for _, line := range strings.Split(note, "\n") {
+				b.WriteString("\n  " + sDim.Render(line))
+			}
+		}
 	case phaseInput:
 		b.WriteString("\n\n  新名稱：" + sCyan.Render(string(m.input)) + sCursor.Render(" "))
 	}

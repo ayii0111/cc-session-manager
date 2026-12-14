@@ -6,7 +6,11 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"slices"
+	"sort"
+	"strings"
 
 	"github.com/ayii0111/claude-resume/internal/session"
 )
@@ -20,6 +24,63 @@ func claudeJSONPath() string {
 	home, _ := os.UserHomeDir()
 	return filepath.Join(home, ".claude.json")
 }
+
+// claudeJSONProjectPaths lists the ~/.claude.json project paths that belong to
+// this cc project dir (encode to its slug).
+func claudeJSONProjectPaths(ccProjectDir string) []string {
+	data, err := os.ReadFile(claudeJSONPath())
+	if err != nil {
+		return nil
+	}
+	var cfg struct {
+		Projects map[string]json.RawMessage `json:"projects"`
+	}
+	if json.Unmarshal(data, &cfg) != nil {
+		return nil
+	}
+	slug := filepath.Base(ccProjectDir)
+	var paths []string
+	for p := range cfg.Projects {
+		if session.EncodeSlug(p) == slug {
+			paths = append(paths, p)
+		}
+	}
+	sort.Strings(paths)
+	return paths
+}
+
+// PurgeProject runs `claude purge` for every path that belongs to this cc project
+// dir: its transcripts and memory, its ~/.claude.json entries, the file-edit history
+// of its sessions and its prompts in ~/.claude/history.jsonl. Whatever purge leaves
+// of the project dir and the config entries is removed afterwards.
+func PurgeProject(ccProjectDir, projectDir string) error {
+	paths := claudeJSONProjectPaths(ccProjectDir)
+	if projectDir != "" && !slices.Contains(paths, projectDir) {
+		paths = append([]string{projectDir}, paths...)
+	}
+	var errs []error
+	for _, p := range paths {
+		out, err := exec.Command("claude", "purge", p, "-y").CombinedOutput()
+		if err != nil {
+			msg := strings.TrimSpace(string(out))
+			if i := strings.LastIndexByte(msg, '\n'); i >= 0 {
+				msg = msg[i+1:]
+			}
+			errs = append(errs, fmt.Errorf("claude purge %s：%v %s", p, err, msg))
+		}
+	}
+	if err := DeleteDirectory(ccProjectDir); err != nil {
+		errs = append(errs, err)
+	}
+	if _, err := RemoveClaudeJSONProjects(ccProjectDir); err != nil {
+		errs = append(errs, err)
+	}
+	return errors.Join(errs...)
+}
+
+// ProjectGone reports whether the cc project dir no longer exists, i.e. whether the
+// project should leave the list even if part of a purge failed.
+func ProjectGone(ccProjectDir string) bool { return !isDir(ccProjectDir) }
 
 // RemoveClaudeJSONProjects removes the `projects` entries of ~/.claude.json whose
 // path belongs to this cc project dir (encodes to its slug) and returns how many

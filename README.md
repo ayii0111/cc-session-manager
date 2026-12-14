@@ -20,7 +20,8 @@
 ### 2. 選目錄：開新會話、切換目錄、清理舊紀錄
 
 選中一個專案按 `Enter`，可以在那個目錄開新會話、直接 `cd` 過去，或清掉不要的 sessions 和 memory。
-「刪除 claude 專案」會刪掉 `~/.claude/projects/` 底下的紀錄，並註銷 `~/.claude.json` 裡該專案的設定條目（信任狀態、專案層級 MCP 等），**不會動到你的實際專案目錄**。
+「完整清除 claude 專案的所有軌跡」會呼叫 `claude purge`，清掉對話紀錄與 memory、`~/.claude.json` 的專案條目、各 session 的檔案修改歷史，以及在此專案輸入過的指令紀錄，**不會動到你的實際專案目錄**。
+專案裡只要有 cc 正在執行，目錄上的刪除類操作都會被擋下。
 
 ![目錄操作](docs/media/dir-actions.png)
 
@@ -101,7 +102,7 @@ cr
                               → （一般操作）→ 執行並離開
 ```
 
-- **目錄**上的操作：新會話、切換目錄、刪除所有 sessions、僅刪除 memory、刪除 claude 專案（含 memory，刪 `~/.claude/projects/` 下的紀錄並註銷 `~/.claude.json` 的專案條目，不動實際專案目錄）
+- **目錄**上的操作：新會話、切換目錄、刪除所有 sessions、僅刪除 memory、完整清除 claude 專案的所有軌跡（`claude purge`，不動實際專案目錄）
 - **session**上的操作：回到會話、重命名、刪除
 - 刪除類操作都需二次確認，最後一個選項永遠是「取消」
 
