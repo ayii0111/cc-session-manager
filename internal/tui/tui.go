@@ -22,7 +22,7 @@ const (
 	actChangeDir     = "切換目錄"
 	actDeleteAll     = "刪除所有 sessions"
 	actDeleteMemory  = "僅刪除 memory"
-	actDeleteProject = "刪除 claude 專案 (含 memory)"
+	actDeleteProject = "刪除 claude 專案 (含 memory、註銷 ~/.claude.json)"
 	actResume        = "回到會話"
 	actRename        = "重命名"
 	actDelete        = "刪除"
@@ -455,7 +455,16 @@ func (m *Model) perform(action string) {
 			return
 		}
 		m.removeDir(d)
-		m.addLog(`"%s" 的 claude 專案已刪除`, name)
+		// The project's settings in ~/.claude.json outlive its transcripts otherwise.
+		n, err := ops.RemoveClaudeJSONProjects(d.Project.CCProjectDir)
+		switch {
+		case err != nil:
+			m.addLog(`"%s" 的 claude 專案已刪除，但 ~/.claude.json 條目註銷失敗：%v`, name, err)
+		case n > 0:
+			m.addLog(`"%s" 的 claude 專案已刪除，並註銷 %d 筆 ~/.claude.json 條目`, name, n)
+		default:
+			m.addLog(`"%s" 的 claude 專案已刪除（~/.claude.json 沒有它的條目）`, name)
+		}
 	}
 }
 

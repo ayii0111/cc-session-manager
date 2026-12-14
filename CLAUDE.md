@@ -42,6 +42,7 @@ Windows：`.\uninstall.ps1; .\install.ps1`。
 | `internal/session/format.go` | 相對時間、檔案大小格式化 |
 | `internal/active/` | 掃描 active sessions；`pid_unix.go` / `pid_windows.go` 分平台驗證 PID 存活 |
 | `internal/ops/ops.go` | rename/delete/new/resume session 的實作；resume 以前景子進程執行 `claude -r <session_id>` |
+| `internal/ops/claudejson.go` | 刪除 claude 專案時，註銷 `~/.claude.json`（或 `$CLAUDE_CONFIG_DIR/.claude.json`）中路徑編碼後等於該專案 slug 的 `projects` 條目；直接從原文切掉條目、其餘位元組不動，原子寫入 |
 | `internal/relocate/relocate.go` | 原路徑不存在時找專案新位置：同名目錄（`fd`，無則逐層走訪）；找不到再比對 session 用過的檔案，判斷是否改名 |
 | `internal/tui/tui.go` | bubbletea v2 model：tree / action / confirm / input 四個 phase、滑鼠、操作 log |
 | `vt_windows.go` | Windows 下開啟 console 的 ANSI 處理（TUI 以外印出的訊息用） |
