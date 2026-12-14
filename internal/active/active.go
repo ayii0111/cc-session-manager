@@ -8,7 +8,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/ayii0111/claude-resume/internal/session"
+	"github.com/ayii0111/claude-cr/internal/session"
 )
 
 // Set is what is running right now.

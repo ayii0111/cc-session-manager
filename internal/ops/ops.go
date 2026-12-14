@@ -13,7 +13,7 @@ import (
 	"runtime"
 	"strings"
 
-	"github.com/ayii0111/claude-resume/internal/relocate"
+	"github.com/ayii0111/claude-cr/internal/relocate"
 )
 
 // cwdFile is where cr leaves the directory for the shell wrapper to cd into after it exits.

@@ -12,7 +12,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/ayii0111/claude-resume/internal/session"
+	"github.com/ayii0111/claude-cr/internal/session"
 )
 
 // claudeJSONPath is Claude Code's global config, which keeps per-project state

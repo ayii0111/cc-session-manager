@@ -3,9 +3,9 @@
 - Windows：.\uninstall.ps1; .\install.ps1
 
 一般安裝者：
-- macOS / Linux：curl -fsSL https://raw.githubusercontent.com/ayii0111/claude-resume/main/install.sh | sh
-- Windows：irm https://raw.githubusercontent.com/ayii0111/claude-resume/main/install.ps1 | iex
+- macOS / Linux：curl -fsSL https://raw.githubusercontent.com/ayii0111/claude-cr/main/install.sh | sh
+- Windows：irm https://raw.githubusercontent.com/ayii0111/claude-cr/main/install.ps1 | iex
 
 移除：
-- macOS / Linux：curl -fsSL https://raw.githubusercontent.com/ayii0111/claude-resume/main/uninstall.sh | sh
-- Windows：irm https://raw.githubusercontent.com/ayii0111/claude-resume/main/uninstall.ps1 | iex
+- macOS / Linux：curl -fsSL https://raw.githubusercontent.com/ayii0111/claude-cr/main/uninstall.sh | sh
+- Windows：irm https://raw.githubusercontent.com/ayii0111/claude-cr/main/uninstall.ps1 | iex

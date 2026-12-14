@@ -8,10 +8,10 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/ayii0111/claude-resume/internal/active"
-	"github.com/ayii0111/claude-resume/internal/ops"
-	"github.com/ayii0111/claude-resume/internal/session"
-	"github.com/ayii0111/claude-resume/internal/tui"
+	"github.com/ayii0111/claude-cr/internal/active"
+	"github.com/ayii0111/claude-cr/internal/ops"
+	"github.com/ayii0111/claude-cr/internal/session"
+	"github.com/ayii0111/claude-cr/internal/tui"
 )
 
 // version is set at release time with -ldflags "-X main.version=...".

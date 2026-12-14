@@ -12,9 +12,9 @@ import (
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/ayii0111/claude-resume/internal/active"
-	"github.com/ayii0111/claude-resume/internal/ops"
-	"github.com/ayii0111/claude-resume/internal/session"
+	"github.com/ayii0111/claude-cr/internal/active"
+	"github.com/ayii0111/claude-cr/internal/ops"
+	"github.com/ayii0111/claude-cr/internal/session"
 )
 
 const (

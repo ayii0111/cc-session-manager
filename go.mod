@@ -1,4 +1,4 @@
-module github.com/ayii0111/claude-resume
+module github.com/ayii0111/claude-cr
 
 go 1.26.2
 

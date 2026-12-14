@@ -5,7 +5,7 @@
 # 環境變數 CR_DOWNLOAD_URL：指定執行檔網址，並強制走下載模式
 set -eu
 
-RELEASE_URL='https://github.com/ayii0111/claude-resume/releases/latest/download'
+RELEASE_URL='https://github.com/ayii0111/claude-cr/releases/latest/download'
 SHARE_DIR="$HOME/.local/share/cr"
 DIST_DEST="$SHARE_DIR/cr"
 LEGACY_DEST="$SHARE_DIR/cr.js" # Node 版的安裝檔

@@ -1,4 +1,4 @@
-# claude-resume
+# claude-cr
 
 **一個指令 `cr`，看見你所有專案的 Claude Code 對話，選一個直接接續。**
 
@@ -47,7 +47,7 @@
 **macOS / Linux**
 
 ```shell
-curl -fsSL https://raw.githubusercontent.com/ayii0111/claude-resume/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/ayii0111/claude-cr/main/install.sh | sh
 ```
 
 1. 把執行檔裝到 `~/.local/share/cr/`，並在 `~/.local/bin/cr` 建立指令
@@ -56,7 +56,7 @@ curl -fsSL https://raw.githubusercontent.com/ayii0111/claude-resume/main/install
 **Windows（PowerShell）**
 
 ```powershell
-irm https://raw.githubusercontent.com/ayii0111/claude-resume/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/ayii0111/claude-cr/main/install.ps1 | iex
 ```
 
 1. 把執行檔裝到 `%LOCALAPPDATA%\cr\cr.exe`，並加入使用者 `PATH`
@@ -68,12 +68,12 @@ irm https://raw.githubusercontent.com/ayii0111/claude-resume/main/install.ps1 | 
 
 ```shell
 # macOS / Linux
-curl -fsSL https://raw.githubusercontent.com/ayii0111/claude-resume/main/uninstall.sh | sh
+curl -fsSL https://raw.githubusercontent.com/ayii0111/claude-cr/main/uninstall.sh | sh
 ```
 
 ```powershell
 # Windows
-irm https://raw.githubusercontent.com/ayii0111/claude-resume/main/uninstall.ps1 | iex
+irm https://raw.githubusercontent.com/ayii0111/claude-cr/main/uninstall.ps1 | iex
 ```
 
 會移除指令、安裝檔與 shell 整合區塊，不會動到 `~/.claude` 內的 session 資料。
