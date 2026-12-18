@@ -300,11 +300,22 @@ func (m *Model) move(delta int) {
 	m.cur = rows[((i%len(rows))+len(rows))%len(rows)]
 }
 
+// filtering reports whether the filter is shown: being typed or kept.
+func (m *Model) filtering() bool { return m.phase == phaseFilter || len(m.filter) > 0 }
+
+// headRows is the lines above the list: the title, plus the radio line while filtering.
+func (m *Model) headRows() int {
+	if m.filtering() {
+		return 2
+	}
+	return 1
+}
+
 func (m *Model) pageSize() int {
 	if m.height == 0 {
 		return defaultPage
 	}
-	return max(3, m.height-reservedRows)
+	return max(3, m.height-reservedRows-(m.headRows()-1))
 }
 
 // page returns the window of rows on screen. A list longer than the page always
@@ -354,8 +365,8 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return m, pollActive()
 	case tea.MouseClickMsg:
-		if (m.phase == phaseTree || m.phase == phaseFilter) && msg.Button == tea.MouseLeft && msg.Y == 0 {
-			// The title line holds the filter mode radios.
+		if (m.phase == phaseTree || m.phase == phaseFilter) && msg.Button == tea.MouseLeft && m.filtering() && msg.Y == 1 {
+			// The line under the title holds the filter mode radios.
 			for i, z := range m.modeZones {
 				if msg.X >= z[0] && msg.X < z[1] && i != m.mode {
 					m.mode = i
@@ -364,9 +375,10 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 		} else if (m.phase == phaseTree || m.phase == phaseFilter) && msg.Button == tea.MouseLeft {
 			rows := m.rows()
-			// Map the click onto the rows as last drawn. The list starts on the row
-			// below the title; `...` and the divider are ignored.
-			if i := m.top + msg.Y - 1; msg.Y >= 1 && i < m.shownEnd && i < len(rows) {
+			// Map the click onto the rows as last drawn. The list starts below the
+			// title (and the radio line while filtering); `...` and the divider are ignored.
+			h := m.headRows()
+			if i := m.top + msg.Y - h; msg.Y >= h && i < m.shownEnd && i < len(rows) {
 				m.cur = rows[i]
 				// Clicking a directory also opens or closes it.
 				if m.cur.sess == nil {
@@ -862,17 +874,19 @@ func (m *Model) treePage() string {
 func (m *Model) render() string {
 	var b strings.Builder
 	b.WriteString(sBold.Render(title))
-	// The filter rides on the title line so the list never shifts.
+	// The filter input rides on the title line; its radios get a line of their own.
 	m.modeZones = nil
 	switch {
-	case m.phase == phaseFilter || len(m.filter) > 0:
-		q := sCyan.Render("/" + string(m.filter))
+	case m.filtering():
+		b.WriteString(sCyan.Render("/" + string(m.filter)))
 		if m.phase == phaseFilter {
-			q += sCursor.Render(" ")
+			b.WriteString(sCursor.Render(" "))
+		} else {
+			b.WriteString(sDim.Render("  (Esc 清除)"))
 		}
-		b.WriteString(q)
-		x := lipgloss.Width(title) + lipgloss.Width(q)
 		// Radios picking what the filter matches; clicked, never keyed.
+		b.WriteString("\n")
+		x := 0
 		for i, lbl := range filterModes {
 			b.WriteString("  ")
 			x += 2
@@ -885,9 +899,6 @@ func (m *Model) render() string {
 			m.modeZones = append(m.modeZones, [2]int{x, x + w})
 			b.WriteString(st.Render(txt))
 			x += w
-		}
-		if m.phase != phaseFilter {
-			b.WriteString(sDim.Render("  (Esc 清除)"))
 		}
 	case m.phase == phaseTree && len(m.dirs) > 0:
 		b.WriteString(sDim.Render("(/ 篩選)"))

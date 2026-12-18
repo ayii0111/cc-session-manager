@@ -59,7 +59,7 @@ tree phase → (Enter) → action phase → (Enter on confirm-required action) �
 - **action phase**：`←/→` 切換操作，`Esc` 退回 tree
 - **confirm phase**：需二次確認的操作（刪除），最後一個選項永遠是「取消」
 - **input phase**：需文字輸入的操作（重命名）
-- **filter phase**：tree 中按 `/` 以關鍵字（空白分隔、需全部符合、不分大小寫）即時篩選；Enter 保留篩選回 tree，Esc 清除。標題列的 radio（只能滑鼠點選，無熱鍵）切換比對對象：目錄（預設，不自動展開）／session（符合的目錄自動展開，只列符合的 session）／全部（每個關鍵字符合目錄或 session 名稱任一即可；目錄名稱命中者排前）。自動展開的目錄可手動收合，篩選條件一變就重置
+- **filter phase**：tree 中按 `/` 以關鍵字（空白分隔、需全部符合、不分大小寫）即時篩選；Enter 保留篩選回 tree，Esc 清除。篩選字串在標題列，其下一列是 radio（只能滑鼠點選，無熱鍵）切換比對對象：目錄（預設，不自動展開）／session（符合的目錄自動展開，只列符合的 session）／全部（每個關鍵字符合目錄或 session 名稱任一即可；目錄名稱命中者排前）。自動展開的目錄可手動收合，篩選條件一變就重置
 - 使用 alt screen；active 狀態每秒輪詢一次（`pollActive`）
 
 ### 部署路徑
