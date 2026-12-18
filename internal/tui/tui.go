@@ -71,6 +71,20 @@ const (
 	phaseFilter
 )
 
+// What the filter matches, in the order of the radios.
+const (
+	modeDir = iota
+	modeSession
+	modeAll
+)
+
+var filterModes = []string{"目錄", "session", "全部"}
+
+const (
+	radioOn  = "\U000F043E" // nerd font radio glyphs, as in ftree
+	radioOff = "\U000F043D"
+)
+
 // Dir is one project with its sessions, newest first.
 type Dir struct {
 	Project  *session.ProjectInfo
@@ -105,9 +119,14 @@ type Model struct {
 	pending   string
 	input     []rune
 	inputDef  string
-	// filter narrows the tree to projects whose name holds every keyword in it
-	// (space separated, case ignored).
+	// filter narrows the tree to what holds every keyword in it (space separated,
+	// case ignored); mode says what is matched: dir names, session names or both.
 	filter []rune
+	mode   int
+	// collapsed marks auto-opened dirs the user closed; reset when the filter changes.
+	collapsed map[*Dir]bool
+	// modeZones are the columns of the mode radios on the title line, as last drawn.
+	modeZones [][2]int
 
 	logs []string
 	// Scroll state of the tree as last drawn: its first row, the end of the rows
@@ -137,31 +156,103 @@ func (m *Model) Init() tea.Cmd { return pollActive() }
 
 // ---------- tree navigation ----------
 
-// visibleDirs is the dirs whose name holds every keyword of the filter.
-func (m *Model) visibleDirs() []*Dir {
-	keys := strings.Fields(strings.ToLower(string(m.filter)))
-	if len(keys) == 0 {
-		return m.dirs
-	}
-	var out []*Dir
-next:
-	for _, d := range m.dirs {
-		name := strings.ToLower(DirName(d.Project))
-		for _, k := range keys {
-			if !strings.Contains(name, k) {
-				continue next
-			}
-		}
-		out = append(out, d)
-	}
-	return out
+// shown is one dir on the filtered tree. auto marks a dir that is there for its
+// sessions: it opens by itself and lists only the matching ones.
+type shown struct {
+	dir  *Dir
+	sess []*session.SessionInfo
+	auto bool
 }
 
-// fixCur moves the focus to the first row when the focused one is filtered out.
+// containsAll reports whether every key is in at least one of texts.
+func containsAll(keys []string, texts ...string) bool {
+	for _, k := range keys {
+		hit := false
+		for _, t := range texts {
+			if strings.Contains(t, k) {
+				hit = true
+				break
+			}
+		}
+		if !hit {
+			return false
+		}
+	}
+	return true
+}
+
+// filtered is the dirs that pass the filter: those matched by name first, then
+// those matched only through their sessions.
+func (m *Model) filtered() []shown {
+	keys := strings.Fields(strings.ToLower(string(m.filter)))
+	var dirHits, sessHits []shown
+	for _, d := range m.dirs {
+		name := strings.ToLower(DirName(d.Project))
+		if len(keys) == 0 || (m.mode != modeSession && containsAll(keys, name)) {
+			dirHits = append(dirHits, shown{dir: d})
+			continue
+		}
+		if m.mode == modeDir {
+			continue
+		}
+		var ss []*session.SessionInfo
+		for _, s := range d.Sessions {
+			sn := strings.ToLower(s.Name)
+			if (m.mode == modeSession && containsAll(keys, sn)) || (m.mode == modeAll && containsAll(keys, name, sn)) {
+				ss = append(ss, s)
+			}
+		}
+		if len(ss) > 0 {
+			sessHits = append(sessHits, shown{dir: d, sess: ss, auto: true})
+		}
+	}
+	return append(dirHits, sessHits...)
+}
+
+func (m *Model) lookup(d *Dir) shown {
+	for _, v := range m.filtered() {
+		if v.dir == d {
+			return v
+		}
+	}
+	return shown{dir: d}
+}
+
+func (m *Model) isOpen(v shown) bool {
+	if v.auto {
+		return !m.collapsed[v.dir]
+	}
+	return v.dir.Open
+}
+
+func (m *Model) setOpen(d *Dir, open bool) {
+	if m.lookup(d).auto {
+		if m.collapsed == nil {
+			m.collapsed = map[*Dir]bool{}
+		}
+		m.collapsed[d] = !open
+		return
+	}
+	d.Open = open
+}
+
+// filterChanged drops manual collapses of auto-opened dirs and refocuses.
+func (m *Model) filterChanged() {
+	m.collapsed = nil
+	m.fixCur()
+}
+
+// fixCur moves the focus off a row the filter hid: to its dir, else the first row.
 func (m *Model) fixCur() {
 	rows := m.rows()
 	if m.curIndex(rows) >= 0 {
 		return
+	}
+	if m.cur.sess != nil {
+		if d := (row{dir: m.cur.dir}); m.curIndexOf(rows, d) >= 0 {
+			m.cur = d
+			return
+		}
 	}
 	if len(rows) == 0 {
 		m.cur = row{}
@@ -170,27 +261,34 @@ func (m *Model) fixCur() {
 	m.cur = rows[0]
 }
 
-func (m *Model) rows() []row {
-	var out []row
-	for _, d := range m.visibleDirs() {
-		out = append(out, row{dir: d})
-		if d.Open {
-			for _, s := range d.Sessions {
-				out = append(out, row{dir: d, sess: s})
-			}
-		}
-	}
-	return out
-}
-
-func (m *Model) curIndex(rows []row) int {
+func (m *Model) curIndexOf(rows []row, want row) int {
 	for i, r := range rows {
-		if r == m.cur {
+		if r == want {
 			return i
 		}
 	}
 	return -1
 }
+
+func (m *Model) rows() []row {
+	var out []row
+	for _, v := range m.filtered() {
+		out = append(out, row{dir: v.dir})
+		if !m.isOpen(v) {
+			continue
+		}
+		ss := v.dir.Sessions
+		if v.auto {
+			ss = v.sess
+		}
+		for _, s := range ss {
+			out = append(out, row{dir: v.dir, sess: s})
+		}
+	}
+	return out
+}
+
+func (m *Model) curIndex(rows []row) int { return m.curIndexOf(rows, m.cur) }
 
 // move wraps around at both ends.
 func (m *Model) move(delta int) {
@@ -256,7 +354,15 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return m, pollActive()
 	case tea.MouseClickMsg:
-		if (m.phase == phaseTree || m.phase == phaseFilter) && msg.Button == tea.MouseLeft {
+		if (m.phase == phaseTree || m.phase == phaseFilter) && msg.Button == tea.MouseLeft && msg.Y == 0 {
+			// The title line holds the filter mode radios.
+			for i, z := range m.modeZones {
+				if msg.X >= z[0] && msg.X < z[1] && i != m.mode {
+					m.mode = i
+					m.filterChanged()
+				}
+			}
+		} else if (m.phase == phaseTree || m.phase == phaseFilter) && msg.Button == tea.MouseLeft {
 			rows := m.rows()
 			// Map the click onto the rows as last drawn. The list starts on the row
 			// below the title; `...` and the divider are ignored.
@@ -264,7 +370,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.cur = rows[i]
 				// Clicking a directory also opens or closes it.
 				if m.cur.sess == nil {
-					m.cur.dir.Open = !m.cur.dir.Open
+					m.setOpen(m.cur.dir, !m.isOpen(m.lookup(m.cur.dir)))
 				}
 			}
 		}
@@ -284,7 +390,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.input = append(m.input, []rune(sanitizeInput(msg.Content))...)
 		case phaseFilter:
 			m.filter = append(m.filter, []rune(sanitizeInput(msg.Content))...)
-			m.fixCur()
+			m.filterChanged()
 		}
 	case tea.KeyPressMsg:
 		m.center = true
@@ -310,6 +416,7 @@ func (m *Model) updateTree(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	case "esc":
 		if len(m.filter) > 0 { // the first Esc clears the filter
 			m.filter = nil
+			m.filterChanged()
 			return m, nil
 		}
 		return m, tea.Quit
@@ -323,8 +430,8 @@ func (m *Model) updateTree(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		m.move(1)
 	case "right", "l":
 		if m.cur.dir != nil && m.cur.sess == nil {
-			if !m.cur.dir.Open {
-				m.cur.dir.Open = true
+			if !m.isOpen(m.lookup(m.cur.dir)) {
+				m.setOpen(m.cur.dir, true)
 			} else if len(m.cur.dir.Sessions) > 0 {
 				m.move(1)
 			}
@@ -332,12 +439,12 @@ func (m *Model) updateTree(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	case "left", "h":
 		if m.cur.sess != nil {
 			m.cur = row{dir: m.cur.dir}
-		} else if m.cur.dir != nil && m.cur.dir.Open {
-			m.cur.dir.Open = false
+		} else if m.cur.dir != nil && m.isOpen(m.lookup(m.cur.dir)) {
+			m.setOpen(m.cur.dir, false)
 		}
 	case "space", "tab":
 		if m.cur.dir != nil && m.cur.sess == nil {
-			m.cur.dir.Open = !m.cur.dir.Open
+			m.setOpen(m.cur.dir, !m.isOpen(m.lookup(m.cur.dir)))
 		}
 	case "enter":
 		if m.cur.dir == nil {
@@ -435,6 +542,12 @@ func (m *Model) updateInput(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 // updateFilter edits the filter live; Enter keeps it and returns to the tree,
 // Esc drops it.
 func (m *Model) updateFilter(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
+	before := string(m.filter)
+	defer func() {
+		if string(m.filter) != before {
+			m.filterChanged()
+		}
+	}()
 	switch msg.String() {
 	case "esc":
 		m.filter = nil
@@ -579,6 +692,7 @@ func (m *Model) perform(action string) {
 		}
 		m.addLog(`"%s" 的所有軌跡已完整清除 (claude purge)`, name)
 	}
+	m.fixCur() // the row focused after a delete may be filtered out
 }
 
 // dirActive reports whether any claude is running in this project: one of its
@@ -636,12 +750,21 @@ func renderRow(segs []seg, focused bool) string {
 
 func plain(text string) seg { return seg{text: text, style: lipgloss.NewStyle(), plain: true} }
 
-func (m *Model) dirRow(d *Dir, prefixW int, focused bool) string {
+// countLabel is a dir's session count; an auto-opened dir shows matched/total.
+func countLabel(v shown) string {
+	if v.auto {
+		return fmt.Sprintf("(%d/%d)", len(v.sess), len(v.dir.Sessions))
+	}
+	return fmt.Sprintf("(%d)", len(v.dir.Sessions))
+}
+
+func (m *Model) dirRow(v shown, prefixW int, focused bool) string {
+	d := v.dir
 	name := DirName(d.Project)
-	count := fmt.Sprintf("(%d)", len(d.Sessions))
+	count := countLabel(v)
 	pad := strings.Repeat(" ", max(0, prefixW-lipgloss.Width(name+" "+count)))
 	arrow := "→ "
-	if d.Open {
+	if m.isOpen(v) {
 		arrow = "↓ "
 	}
 	nameStyle := lipgloss.NewStyle()
@@ -697,18 +820,16 @@ func (m *Model) sessionRow(s *session.SessionInfo, nameW, sizeW int, focused boo
 func (m *Model) treePage() string {
 	rows := m.rows()
 	prefixW := 0
-	dirs := m.visibleDirs()
-	for _, d := range dirs {
-		prefixW = max(prefixW, lipgloss.Width(fmt.Sprintf("%s (%d)", DirName(d.Project), len(d.Sessions))))
+	views := map[*Dir]shown{}
+	for _, v := range m.filtered() {
+		views[v.dir] = v
+		prefixW = max(prefixW, lipgloss.Width(DirName(v.dir.Project)+" "+countLabel(v)))
 	}
 	nameW, sizeW := map[*Dir]int{}, map[*Dir]int{}
-	for _, d := range dirs {
-		if !d.Open {
-			continue
-		}
-		for _, s := range d.Sessions {
-			nameW[d] = max(nameW[d], lipgloss.Width(s.Name))
-			sizeW[d] = max(sizeW[d], len(session.FileSize(s.FileSize)))
+	for _, r := range rows {
+		if s := r.sess; s != nil {
+			nameW[r.dir] = max(nameW[r.dir], lipgloss.Width(s.Name))
+			sizeW[r.dir] = max(sizeW[r.dir], len(session.FileSize(s.FileSize)))
 		}
 	}
 
@@ -722,7 +843,7 @@ func (m *Model) treePage() string {
 	for _, r := range rows[top:end] {
 		var line string
 		if r.sess == nil {
-			line = m.dirRow(r.dir, prefixW, r == m.cur)
+			line = m.dirRow(views[r.dir], prefixW, r == m.cur)
 		} else {
 			line = m.sessionRow(r.sess, nameW[r.dir], sizeW[r.dir], r == m.cur)
 		}
@@ -742,11 +863,32 @@ func (m *Model) render() string {
 	var b strings.Builder
 	b.WriteString(sBold.Render(title))
 	// The filter rides on the title line so the list never shifts.
+	m.modeZones = nil
 	switch {
-	case m.phase == phaseFilter:
-		b.WriteString(sCyan.Render("/"+string(m.filter)) + sCursor.Render(" "))
-	case len(m.filter) > 0:
-		b.WriteString(sCyan.Render("/"+string(m.filter)) + sDim.Render("  (Esc 清除)"))
+	case m.phase == phaseFilter || len(m.filter) > 0:
+		q := sCyan.Render("/" + string(m.filter))
+		if m.phase == phaseFilter {
+			q += sCursor.Render(" ")
+		}
+		b.WriteString(q)
+		x := lipgloss.Width(title) + lipgloss.Width(q)
+		// Radios picking what the filter matches; clicked, never keyed.
+		for i, lbl := range filterModes {
+			b.WriteString("  ")
+			x += 2
+			g, st := radioOff, sDim
+			if i == m.mode {
+				g, st = radioOn, sCyan
+			}
+			txt := g + " " + lbl
+			w := lipgloss.Width(txt)
+			m.modeZones = append(m.modeZones, [2]int{x, x + w})
+			b.WriteString(st.Render(txt))
+			x += w
+		}
+		if m.phase != phaseFilter {
+			b.WriteString(sDim.Render("  (Esc 清除)"))
+		}
 	case m.phase == phaseTree && len(m.dirs) > 0:
 		b.WriteString(sDim.Render("(/ 篩選)"))
 	}
