@@ -44,7 +44,7 @@ Windows：`.\uninstall.ps1; .\install.ps1`。
 | `internal/ops/ops.go` | rename/delete/new/resume session 的實作；resume 以前景子進程執行 `claude -r <session_id>` |
 | `internal/ops/claudejson.go` | 「完整清除」：對 `~/.claude.json`（或 `$CLAUDE_CONFIG_DIR/.claude.json`）中路徑編碼後等於該專案 slug 的每個路徑執行 `claude purge <path> -y`，再補刪殘留的專案目錄與條目（從原文切掉條目、其餘位元組不動，原子寫入） |
 | `internal/relocate/relocate.go` | 原路徑不存在時找專案新位置：同名目錄（`fd`，無則逐層走訪）；找不到再比對 session 用過的檔案，判斷是否改名 |
-| `internal/tui/tui.go` | bubbletea v2 model：tree / action / confirm / input 四個 phase、滑鼠、操作 log |
+| `internal/tui/tui.go` | bubbletea v2 model：tree / action / confirm / input / filter 五個 phase、滑鼠、操作 log |
 | `vt_windows.go` | Windows 下開啟 console 的 ANSI 處理（TUI 以外印出的訊息用） |
 
 ### TUI 互動流程
@@ -59,6 +59,7 @@ tree phase → (Enter) → action phase → (Enter on confirm-required action) �
 - **action phase**：`←/→` 切換操作，`Esc` 退回 tree
 - **confirm phase**：需二次確認的操作（刪除），最後一個選項永遠是「取消」
 - **input phase**：需文字輸入的操作（重命名）
+- **filter phase**：tree 中按 `/` 以關鍵字（空白分隔、需全部符合、不分大小寫）即時篩選專案名稱；Enter 保留篩選回 tree，Esc 清除
 - 使用 alt screen；active 狀態每秒輪詢一次（`pollActive`）
 
 ### 部署路徑

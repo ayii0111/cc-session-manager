@@ -68,6 +68,7 @@ const (
 	phaseAction
 	phaseConfirm
 	phaseInput
+	phaseFilter
 )
 
 // Dir is one project with its sessions, newest first.
@@ -104,6 +105,9 @@ type Model struct {
 	pending   string
 	input     []rune
 	inputDef  string
+	// filter narrows the tree to projects whose name holds every keyword in it
+	// (space separated, case ignored).
+	filter []rune
 
 	logs []string
 	// Scroll state of the tree as last drawn: its first row, the end of the rows
@@ -133,9 +137,42 @@ func (m *Model) Init() tea.Cmd { return pollActive() }
 
 // ---------- tree navigation ----------
 
+// visibleDirs is the dirs whose name holds every keyword of the filter.
+func (m *Model) visibleDirs() []*Dir {
+	keys := strings.Fields(strings.ToLower(string(m.filter)))
+	if len(keys) == 0 {
+		return m.dirs
+	}
+	var out []*Dir
+next:
+	for _, d := range m.dirs {
+		name := strings.ToLower(DirName(d.Project))
+		for _, k := range keys {
+			if !strings.Contains(name, k) {
+				continue next
+			}
+		}
+		out = append(out, d)
+	}
+	return out
+}
+
+// fixCur moves the focus to the first row when the focused one is filtered out.
+func (m *Model) fixCur() {
+	rows := m.rows()
+	if m.curIndex(rows) >= 0 {
+		return
+	}
+	if len(rows) == 0 {
+		m.cur = row{}
+		return
+	}
+	m.cur = rows[0]
+}
+
 func (m *Model) rows() []row {
 	var out []row
-	for _, d := range m.dirs {
+	for _, d := range m.visibleDirs() {
 		out = append(out, row{dir: d})
 		if d.Open {
 			for _, s := range d.Sessions {
@@ -219,7 +256,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return m, pollActive()
 	case tea.MouseClickMsg:
-		if m.phase == phaseTree && msg.Button == tea.MouseLeft {
+		if (m.phase == phaseTree || m.phase == phaseFilter) && msg.Button == tea.MouseLeft {
 			rows := m.rows()
 			// Map the click onto the rows as last drawn. The list starts on the row
 			// below the title; `...` and the divider are ignored.
@@ -232,7 +269,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 		}
 	case tea.MouseWheelMsg:
-		if m.phase == phaseTree {
+		if m.phase == phaseTree || m.phase == phaseFilter {
 			m.center = true
 			switch msg.Button {
 			case tea.MouseWheelUp:
@@ -242,8 +279,12 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 		}
 	case tea.PasteMsg:
-		if m.phase == phaseInput {
+		switch m.phase {
+		case phaseInput:
 			m.input = append(m.input, []rune(sanitizeInput(msg.Content))...)
+		case phaseFilter:
+			m.filter = append(m.filter, []rune(sanitizeInput(msg.Content))...)
+			m.fixCur()
 		}
 	case tea.KeyPressMsg:
 		m.center = true
@@ -257,6 +298,8 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m.updateAction(msg)
 		case phaseInput:
 			return m.updateInput(msg)
+		case phaseFilter:
+			return m.updateFilter(msg)
 		}
 	}
 	return m, nil
@@ -264,8 +307,16 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 func (m *Model) updateTree(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	switch msg.String() {
-	case "esc", "q":
+	case "esc":
+		if len(m.filter) > 0 { // the first Esc clears the filter
+			m.filter = nil
+			return m, nil
+		}
 		return m, tea.Quit
+	case "q":
+		return m, tea.Quit
+	case "/":
+		m.phase = phaseFilter
 	case "up", "k":
 		m.move(-1)
 	case "down", "j":
@@ -381,6 +432,34 @@ func (m *Model) updateInput(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
+// updateFilter edits the filter live; Enter keeps it and returns to the tree,
+// Esc drops it.
+func (m *Model) updateFilter(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
+	switch msg.String() {
+	case "esc":
+		m.filter = nil
+		m.phase = phaseTree
+	case "enter":
+		m.phase = phaseTree
+	case "up":
+		m.move(-1)
+	case "down":
+		m.move(1)
+	case "backspace":
+		if len(m.filter) > 0 {
+			m.filter = m.filter[:len(m.filter)-1]
+		}
+	case "ctrl+u":
+		m.filter = nil
+	default:
+		if msg.Text != "" && msg.Mod&(tea.ModCtrl|tea.ModAlt) == 0 {
+			m.filter = append(m.filter, []rune(sanitizeInput(msg.Text))...)
+		}
+	}
+	m.fixCur()
+	return m, nil
+}
+
 func sanitizeInput(s string) string {
 	return strings.Map(func(r rune) rune {
 		if r < 0x20 || r == 0x7f {
@@ -440,6 +519,7 @@ func (m *Model) removeDir(d *Dir) {
 		return
 	}
 	m.cur = row{dir: m.dirs[min(i, len(m.dirs)-1)]}
+	m.fixCur() // the next dir may be filtered out
 }
 
 func (m *Model) perform(action string) {
@@ -617,11 +697,12 @@ func (m *Model) sessionRow(s *session.SessionInfo, nameW, sizeW int, focused boo
 func (m *Model) treePage() string {
 	rows := m.rows()
 	prefixW := 0
-	for _, d := range m.dirs {
+	dirs := m.visibleDirs()
+	for _, d := range dirs {
 		prefixW = max(prefixW, lipgloss.Width(fmt.Sprintf("%s (%d)", DirName(d.Project), len(d.Sessions))))
 	}
 	nameW, sizeW := map[*Dir]int{}, map[*Dir]int{}
-	for _, d := range m.dirs {
+	for _, d := range dirs {
 		if !d.Open {
 			continue
 		}
@@ -635,6 +716,9 @@ func (m *Model) treePage() string {
 	m.top, m.shownEnd, m.center = top, end, false
 	lineW := m.width - 1 // one column short of full width: a full-width line can wrap
 	var lines []string
+	if len(rows) == 0 {
+		lines = append(lines, sDim.Render("  沒有符合的專案"))
+	}
 	for _, r := range rows[top:end] {
 		var line string
 		if r.sess == nil {
@@ -657,6 +741,15 @@ func (m *Model) treePage() string {
 func (m *Model) render() string {
 	var b strings.Builder
 	b.WriteString(sBold.Render(title))
+	// The filter rides on the title line so the list never shifts.
+	switch {
+	case m.phase == phaseFilter:
+		b.WriteString(sCyan.Render("/"+string(m.filter)) + sCursor.Render(" "))
+	case len(m.filter) > 0:
+		b.WriteString(sCyan.Render("/"+string(m.filter)) + sDim.Render("  (Esc 清除)"))
+	case m.phase == phaseTree && len(m.dirs) > 0:
+		b.WriteString(sDim.Render("(/ 篩選)"))
+	}
 	if len(m.dirs) == 0 {
 		b.WriteString("\n" + sDim.Render("  沒有 session，按 Esc 退出"))
 		b.WriteString(m.logSection(false))
@@ -697,7 +790,7 @@ func (m *Model) render() string {
 	case phaseInput:
 		b.WriteString("\n\n  新名稱：" + sCyan.Render(string(m.input)) + sCursor.Render(" "))
 	}
-	b.WriteString(m.logSection(m.phase != phaseTree))
+	b.WriteString(m.logSection(m.phase != phaseTree && m.phase != phaseFilter))
 	return b.String()
 }
 
