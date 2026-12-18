@@ -81,8 +81,9 @@ const (
 var filterModes = []string{"目錄", "session", "全部"}
 
 const (
-	radioOn  = "\U000F043E" // nerd font radio glyphs, as in ftree
-	radioOff = "\U000F043D"
+	radioOn    = "\U000F043E" // nerd font glyphs, as in ftree
+	radioOff   = "\U000F043D"
+	searchIcon = "\uea6d"
 )
 
 // Dir is one project with its sessions, newest first.
@@ -878,7 +879,7 @@ func (m *Model) render() string {
 	m.modeZones = nil
 	switch {
 	case m.filtering():
-		b.WriteString(sCyan.Render("/" + string(m.filter)))
+		b.WriteString(sCyan.Render(searchIcon + " " + string(m.filter)))
 		if m.phase == phaseFilter {
 			b.WriteString(sCursor.Render(" "))
 		} else {
