@@ -38,7 +38,7 @@ Windows：`.\uninstall.ps1; .\install.ps1`。
 | 檔案 | 職責 |
 |------|------|
 | `main.go` | 進入點：載入專案、目前目錄的專案排第一並展開、啟動 TUI、依選擇執行動作 |
-| `internal/session/reader.go` | 解析 `.jsonl` 取得 session 名稱、cwd、時間戳；大檔案用 head+tail 避免全量讀取（閾值 64KB） |
+| `internal/session/reader.go` | 解析 `.jsonl` 取得 session 名稱、cwd、時間戳；大檔案用 head+tail 避免全量讀取（閾值 64KB）；`startedByProgram` 比照 cc 的 `/resume`，略過 `entrypoint` 為 `sdk-*` 或帶 `nestedSession` 的 session |
 | `internal/session/format.go` | 相對時間、檔案大小格式化 |
 | `internal/active/` | 掃描 active sessions（session ID 與其 cwd 的 slug，後者讓目錄上的刪除類操作在專案有 cc 執行中時被擋下）；`pid_unix.go` / `pid_windows.go` 分平台驗證 PID 存活 |
 | `internal/ops/ops.go` | rename/delete/new/resume session 的實作；resume 以前景子進程執行 `claude -r <session_id>` |

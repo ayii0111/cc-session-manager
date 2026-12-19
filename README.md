@@ -109,6 +109,7 @@ cr
 ## 運作原理
 
 - **Sessions 來源**：`~/.claude/projects/[slug]/*.jsonl` — 每個 `.jsonl` 是一段 cc 對話紀錄，從中解析名稱、原始專案路徑 (`cwd`)、時間戳
+- **不列出的 session**：由程式啟動（`claude -p`、SDK）或由另一個 session 啟動的（例如 Claude 自動測試時開的），比照 cc 的 `/resume`；「刪除所有 sessions」與「完整清除」仍會一併刪除它們
 - **活躍偵測**：每秒掃描 `~/.claude/sessions/[pid].json`，並驗證進程仍存活（避免 cc 崩潰後的殘留 PID 誤判）
 - **自動 cd**：`cr` 離開前把目標目錄寫入暫存檔（`/tmp/cr-cwd`；Windows 為 `%TEMP%\cr-cwd`），shell 設定檔裡的 wrapper 函式讀取後執行 `cd`。
   （`cd` 無法由子進程改變父 shell 的目錄，因此必須靠 shell 函式橋接）

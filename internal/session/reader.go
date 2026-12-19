@@ -1,6 +1,7 @@
 package session
 
 import (
+	"bufio"
 	"encoding/json"
 	"io"
 	"os"
@@ -191,6 +192,34 @@ func findTimestamp(lines []logLine) string {
 	return ""
 }
 
+// startedByProgram reports whether a session was started by a script (`claude -p`,
+// the SDK) or from inside another session, such as Claude testing something. CC's
+// own /resume hides these too. The first entry carrying an entrypoint decides, so a
+// session the user started stays listed even if a script continues it later.
+func startedByProgram(path string) bool {
+	f, err := os.Open(path)
+	if err != nil {
+		return false
+	}
+	defer f.Close()
+	// The entrypoint sits within the first few KB; old sessions have none, so give
+	// up after 1MB instead of reading them whole.
+	r := bufio.NewReader(io.LimitReader(f, 1<<20))
+	for {
+		line, err := r.ReadBytes('\n')
+		var l struct {
+			Entrypoint    string `json:"entrypoint"`
+			NestedSession bool   `json:"nestedSession"`
+		}
+		if json.Unmarshal(line, &l) == nil && l.Entrypoint != "" {
+			return l.NestedSession || strings.HasPrefix(l.Entrypoint, "sdk-")
+		}
+		if err != nil {
+			return false
+		}
+	}
+}
+
 func parseSessionFile(path, ccProjectDir string) *SessionInfo {
 	st, err := os.Stat(path)
 	if err != nil {
@@ -295,7 +324,11 @@ func getSessions(ccProjectDir string) []*SessionInfo {
 	var sessions []*SessionInfo
 	for _, e := range entries {
 		if e.Type().IsRegular() && strings.HasSuffix(e.Name(), ".jsonl") {
-			if s := parseSessionFile(filepath.Join(ccProjectDir, e.Name()), ccProjectDir); s != nil {
+			path := filepath.Join(ccProjectDir, e.Name())
+			if startedByProgram(path) {
+				continue
+			}
+			if s := parseSessionFile(path, ccProjectDir); s != nil {
 				sessions = append(sessions, s)
 			}
 		}
@@ -309,7 +342,7 @@ func isDir(p string) bool {
 	return err == nil && st.IsDir()
 }
 
-// LoadProjects reads every project dir that has at least one session, most
+// LoadProjects reads every project dir that has at least one listed session, most
 // recently used first.
 func LoadProjects() ([]ProjectWithSessions, error) {
 	root := ProjectsDir()
